@@ -41,11 +41,11 @@ jobs:
 
     - name: Test
       if: ${{ matrix.os != 'windows-latest' }}
-      run: ./gradlew check --stacktrace --no-daemon
+      run: ./gradlew check :wiremock-grpc-extension-standalone:shadowJar --stacktrace --no-daemon
 
     - name: Test-Windows
       if: ${{ matrix.os == 'windows-latest' }}
-      run: ./gradlew check --stacktrace --no-daemon -x spotlessCheck
+      run: ./gradlew check :wiremock-grpc-extension-standalone:shadowJar --stacktrace --no-daemon -x spotlessCheck
 
     - name: Archive test report - ${{ matrix.os }} JDK ${{ matrix.jdk }}
       if: always()
