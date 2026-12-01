@@ -29,8 +29,12 @@ group 'org.wiremock'
 allprojects {
   version = "1.0.0-beta.5"
 
-  sourceCompatibility = 17
-  targetCompatibility = 17
+  plugins.withType(JavaPlugin).configureEach {
+    java {
+      sourceCompatibility = JavaVersion.VERSION_17
+      targetCompatibility = JavaVersion.VERSION_17
+    }
+  }
 
   ext {
     versions = [
