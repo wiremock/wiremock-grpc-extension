@@ -51,7 +51,7 @@ dependencies {
   testRuntimeOnly "io.grpc:grpc-okhttp"
 
   testImplementation testFixtures(project(":wiremock-grpc-extension-core"))
-  testImplementation project(':wiremock-grpc-extension-core').sourceSets.bookings.output
+  testImplementation project.project(':wiremock-grpc-extension-core').sourceSets.bookings.output
 }
 
 task sourcesJar(type: Jar, dependsOn: classes) {
