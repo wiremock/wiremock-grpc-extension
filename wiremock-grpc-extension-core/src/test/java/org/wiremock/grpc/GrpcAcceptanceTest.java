@@ -22,8 +22,10 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.instanceOf;
@@ -52,6 +54,7 @@ import com.google.common.base.Stopwatch;
 import com.google.protobuf.Empty;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import io.grpc.Status.Code;
 import io.grpc.StatusRuntimeException;
 import io.grpc.reflection.v1.ServerReflectionGrpc;
 import io.grpc.reflection.v1.ServerReflectionRequest;
@@ -61,7 +64,11 @@ import io.grpc.stub.StreamObserver;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
@@ -376,6 +383,48 @@ public class GrpcAcceptanceTest {
 
     assertThat(greeting, is("Delayed hello"));
     assertThat(stopwatch.elapsed(), greaterThanOrEqualTo(Duration.ofMillis(990L)));
+  }
+
+  @Test
+  void doesNotRespondToACallCancelledDuringItsDelay() throws InterruptedException {
+    List<String> grpcLogs = new CopyOnWriteArrayList<>();
+    Handler capture =
+        new Handler() {
+          @Override
+          public void publish(LogRecord record) {
+            grpcLogs.add(record.getMessage() + " " + record.getThrown());
+          }
+
+          @Override
+          public void flush() {}
+
+          @Override
+          public void close() {}
+        };
+    Logger grpcLogger = Logger.getLogger("io.grpc");
+    grpcLogger.addHandler(capture);
+    try {
+      mockGreetingService.stubFor(method("greeting").willReturn(json("{ \"greeting\": \"Hi\" }")));
+      greetingsClient.greet("Connect first");
+
+      mockGreetingService.stubFor(
+          method("greeting")
+              .willReturn(json("{ \"greeting\": \"Too late\" }"))
+              .withFixedDelay(300));
+      StatusRuntimeException exception =
+          assertThrows(
+              StatusRuntimeException.class,
+              () ->
+                  GreetingServiceGrpc.newBlockingStub(channel)
+                      .withDeadlineAfter(50, MILLISECONDS)
+                      .greeting(HelloRequest.newBuilder().setName("Tom").build()));
+      assertThat(exception.getStatus().getCode(), is(Code.DEADLINE_EXCEEDED));
+
+      Thread.sleep(500);
+      assertThat(grpcLogs, is(empty()));
+    } finally {
+      grpcLogger.removeHandler(capture);
+    }
   }
 
   @Test

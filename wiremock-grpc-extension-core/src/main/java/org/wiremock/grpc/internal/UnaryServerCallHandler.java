@@ -27,6 +27,7 @@ import com.google.protobuf.Descriptors;
 import com.google.protobuf.DynamicMessage;
 import com.google.protobuf.InvalidProtocolBufferException;
 import io.grpc.Status;
+import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.ServerCalls;
 import io.grpc.stub.StreamObserver;
 import java.util.function.Supplier;
@@ -71,6 +72,10 @@ public class UnaryServerCallHandler extends BaseCallHandler
           final HttpHeader statusHeader = resp.getHeaders().getHeader(GRPC_STATUS_NAME);
 
           delayIfRequired(resp);
+
+          if (responseObserver instanceof ServerCallStreamObserver<?> call && call.isCancelled()) {
+            return;
+          }
 
           if (!statusHeader.isPresent()
               && GrpcStatusUtils.errorHttpToGrpcStatusMappings.containsKey(resp.getStatus())) {
