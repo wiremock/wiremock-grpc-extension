@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023-2025 Thomas Akehurst
+ * Copyright (C) 2023-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -223,6 +223,29 @@ public class GrpcAcceptanceTest {
     StatusRuntimeException exception =
         assertThrows(StatusRuntimeException.class, () -> greetingsClient.greet("Whatever"));
     assertThat(exception.getMessage(), is("FAILED_PRECONDITION: Failed some blah prerequisite"));
+  }
+
+  private static final String INVALID_HELLO_RESPONSE =
+      "INTERNAL: Stub response body is not a valid com.example.grpc.response.HelloResponse: ";
+
+  @Test
+  void returnsInternalWhenStubBodyDoesNotMatchResponseType() {
+    mockGreetingService.stubFor(method("greeting").willReturn(json("{\"salutation\": \"Hi\"}")));
+
+    StatusRuntimeException exception =
+        assertThrows(StatusRuntimeException.class, () -> greetingsClient.greet("Tom"));
+    assertThat(exception.getMessage(), startsWith(INVALID_HELLO_RESPONSE));
+  }
+
+  @Test
+  void returnsInternalWhenStreamingClientStubBodyDoesNotMatchResponseType() {
+    mockGreetingService.stubFor(
+        method("manyGreetingsOneReply").willReturn(json("{\"salutation\": \"Hi\"}")));
+
+    Exception exception =
+        assertThrows(Exception.class, () -> greetingsClient.manyGreetingsOneReply("Tom", "Rob"));
+    assertThat(exception.getCause(), instanceOf(StatusRuntimeException.class));
+    assertThat(exception.getCause().getMessage(), startsWith(INVALID_HELLO_RESPONSE));
   }
 
   @Test

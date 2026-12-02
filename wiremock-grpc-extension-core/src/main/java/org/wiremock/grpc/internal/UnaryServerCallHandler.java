@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023-2025 Thomas Akehurst
+ * Copyright (C) 2023-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ import com.github.tomakehurst.wiremock.http.StubRequestHandler;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.google.protobuf.Descriptors;
 import com.google.protobuf.DynamicMessage;
+import com.google.protobuf.InvalidProtocolBufferException;
 import io.grpc.Status;
 import io.grpc.stub.ServerCalls;
 import io.grpc.stub.StreamObserver;
@@ -95,11 +96,28 @@ public class UnaryServerCallHandler extends BaseCallHandler
             return;
           }
 
-          DynamicMessage.Builder messageBuilder =
-              DynamicMessage.newBuilder(methodDescriptor.getOutputType());
+          if (resp.getFault() != null) {
+            responseObserver.onError(
+                Status.UNKNOWN
+                    .withDescription(unsupportedFault(resp.getFault()))
+                    .asRuntimeException());
+            return;
+          }
 
-          final DynamicMessage response =
-              jsonMessageConverter.toMessage(resp.getBodyAsString(), messageBuilder);
+          final DynamicMessage response;
+          try {
+            response =
+                jsonMessageConverter.toMessage(
+                    resp.getBodyAsString(), methodDescriptor.getOutputType());
+          } catch (InvalidProtocolBufferException e) {
+            responseObserver.onError(
+                Status.INTERNAL
+                    .withDescription(invalidResponseBody(e))
+                    .withCause(e)
+                    .asRuntimeException());
+            return;
+          }
+
           responseObserver.onNext(response);
           responseObserver.onCompleted();
         },
