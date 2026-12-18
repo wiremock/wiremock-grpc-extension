@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023-2025 Thomas Akehurst
+ * Copyright (C) 2023-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@ import com.github.tomakehurst.wiremock.http.StubRequestHandler;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.google.protobuf.Descriptors;
 import com.google.protobuf.DynamicMessage;
+import com.google.protobuf.InvalidProtocolBufferException;
 import io.grpc.Status;
 import io.grpc.stub.ServerCalls;
 import io.grpc.stub.StreamObserver;
@@ -116,11 +117,22 @@ public class ClientStreamingServerCallHandler extends BaseCallHandler
                 return;
               }
 
-              DynamicMessage.Builder messageBuilder =
-                  DynamicMessage.newBuilder(methodDescriptor.getOutputType());
+              if (resp.getFault() != null) {
+                responseStatus.set(WireMockGrpc.Status.UNKNOWN);
+                statusReason.set(unsupportedFault(resp.getFault()));
+                return;
+              }
 
-              final DynamicMessage response =
-                  jsonMessageConverter.toMessage(resp.getBodyAsString(), messageBuilder);
+              final DynamicMessage response;
+              try {
+                response =
+                    jsonMessageConverter.toMessage(
+                        resp.getBodyAsString(), methodDescriptor.getOutputType());
+              } catch (InvalidProtocolBufferException e) {
+                responseStatus.set(WireMockGrpc.Status.INTERNAL);
+                statusReason.set(invalidResponseBody(e));
+                return;
+              }
 
               responseStatus.set(WireMockGrpc.Status.OK);
               firstResponse.set(response);

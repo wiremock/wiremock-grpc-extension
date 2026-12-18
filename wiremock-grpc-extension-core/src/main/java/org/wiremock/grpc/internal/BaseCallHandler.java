@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023-2025 Thomas Akehurst
+ * Copyright (C) 2023-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,8 +15,10 @@
  */
 package org.wiremock.grpc.internal;
 
+import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.http.StubRequestHandler;
 import com.google.protobuf.Descriptors;
+import com.google.protobuf.InvalidProtocolBufferException;
 import java.util.function.Supplier;
 
 public abstract class BaseCallHandler {
@@ -39,5 +41,16 @@ public abstract class BaseCallHandler {
     this.methodDescriptor = methodDescriptor;
     this.jsonMessageConverter = jsonMessageConverter;
     this.serverAddressSupplier = serverAddressSupplier;
+  }
+
+  protected String unsupportedFault(Fault fault) {
+    return "Stub fault " + fault + " is not supported for gRPC";
+  }
+
+  protected String invalidResponseBody(InvalidProtocolBufferException e) {
+    return "Stub response body is not a valid "
+        + methodDescriptor.getOutputType().getFullName()
+        + ": "
+        + e.getMessage();
   }
 }
