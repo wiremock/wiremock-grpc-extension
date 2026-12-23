@@ -39,7 +39,7 @@ allprojects {
   ext {
     versions = [
       wiremock: "4.0.0-beta.44",
-      protobuf: "4.37.0",
+      protobuf: "4.37.1",
       grpc    : "1.86.0"
     ]
 
